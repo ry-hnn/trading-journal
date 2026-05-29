@@ -5,5 +5,11 @@ pydantic-settings==2.11.0
 SQLAlchemy==2.0.50
 alembic==1.16.5
 passlib[bcrypt]==1.7.4
+bcrypt==3.2.2
 python-jose[cryptography]==3.5.0
 python-multipart==0.0.20
+
+# dev / test
+pytest==8.4.2
+httpx==0.28.1
+email-validator==2.3.0
