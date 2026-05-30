@@ -14,7 +14,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Trading Journal API", debug=settings.DEBUG, lifespan=lifespan)
+app = FastAPI(title="Trade Clarity API", debug=settings.DEBUG, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
