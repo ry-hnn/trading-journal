@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
+import TradeModal from '../components/TradeModal'
 import type { Trade } from '../types'
 
 const EMPTY_FORM = {
@@ -39,6 +40,7 @@ export default function TradesPage() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null)
 
   useEffect(() => {
     api.get<Trade[]>('/trades/')
@@ -77,8 +79,24 @@ export default function TradesPage() {
     }
   }
 
+  function handleUpdate(updated: Trade) {
+    setTrades(prev => prev.map(t => t.id === updated.id ? updated : t))
+  }
+
+  function handleDelete(id: number) {
+    setTrades(prev => prev.filter(t => t.id !== id))
+  }
+
   return (
     <div className="page">
+      {selectedTrade && (
+        <TradeModal
+          trade={selectedTrade}
+          onClose={() => setSelectedTrade(null)}
+          onUpdate={handleUpdate}
+          onDelete={handleDelete}
+        />
+      )}
       <header className="page-header">
         <span className="page-logo">Trade Clarity</span>
         <div className="header-right">
@@ -203,7 +221,7 @@ export default function TradesPage() {
               </thead>
               <tbody>
                 {trades.map(trade => (
-                  <tr key={trade.id}>
+                  <tr key={trade.id} className="clickable-row" onClick={() => setSelectedTrade(trade)}>
                     <td className="td-symbol">{trade.symbol}</td>
                     <td className={`td-side ${trade.side}`}>{trade.side}</td>
                     <td>{trade.quantity}</td>
