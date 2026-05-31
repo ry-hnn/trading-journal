@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
 import TradeModal from '../components/TradeModal'
+import StatsBar from '../components/StatsBar'
 import type { Trade } from '../types'
 
 const EMPTY_FORM = {
@@ -106,6 +107,8 @@ export default function TradesPage() {
       </header>
 
       <main className="page-main">
+        <StatsBar trades={trades} />
+
         <div className="section-header">
           <h2>My Trades</h2>
           <button
