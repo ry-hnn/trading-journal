@@ -1,6 +1,6 @@
-# Trading Journal — Frontend
+# Trade Clarity — Frontend
 
-React + TypeScript frontend for the Trading Journal app.
+React + TypeScript frontend for the Trade Clarity app.
 
 ## Stack
 
