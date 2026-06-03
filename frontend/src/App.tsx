@@ -1,15 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import TradesPage from './pages/TradesPage'
 import './App.css'
-
-function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuth()
-  if (isLoading) return <div className="loading-screen">Loading…</div>
-  if (!user) return <Navigate to="/login" replace />
-  return <>{children}</>
-}
 
 function AppRoutes() {
   const { user, isLoading } = useAuth()
@@ -17,16 +11,12 @@ function AppRoutes() {
   return (
     <Routes>
       <Route
-        path="/login"
-        element={user ? <Navigate to="/" replace /> : <LoginPage />}
+        path="/"
+        element={user ? <TradesPage /> : <LandingPage />}
       />
       <Route
-        path="/"
-        element={
-          <RequireAuth>
-            <TradesPage />
-          </RequireAuth>
-        }
+        path="/login"
+        element={user ? <Navigate to="/" replace /> : <LoginPage />}
       />
     </Routes>
   )
