@@ -16,6 +16,25 @@ const EMPTY_FORM = {
   tags: '',
 }
 
+// Win/loss match StatsBar: a win is a closed trade with P&L > 0, any other closed trade is a loss
+const STATUS_FILTERS = {
+  all: () => true,
+  open: (t: Trade) => t.exit_price === null,
+  closed: (t: Trade) => t.exit_price !== null,
+  win: (t: Trade) => t.pnl !== null && t.pnl > 0,
+  loss: (t: Trade) => t.pnl !== null && t.pnl <= 0,
+}
+type StatusFilter = keyof typeof STATUS_FILTERS
+
+const EMPTY_FILTERS = { search: '', tag: '', status: 'all' as StatusFilter, from: '', to: '' }
+
+// "Swing, earnings " -> ['swing', 'earnings']
+const tagList = (t: Trade) =>
+  (t.tags ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+
+// Entry date as local YYYY-MM-DD, so it compares directly with <input type="date"> values
+const localDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
+
 function formatPrice(n: number | null) {
   if (n === null) return '—'
   return `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -42,6 +61,22 @@ export default function TradesPage() {
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+
+  const allTags = [...new Set(trades.flatMap(tagList))].sort()
+  const query = filters.search.trim().toLowerCase()
+  const visibleTrades = trades.filter(t =>
+    (!query || `${t.symbol} ${t.notes ?? ''}`.toLowerCase().includes(query)) &&
+    (!filters.tag || tagList(t).includes(filters.tag)) &&
+    STATUS_FILTERS[filters.status](t) &&
+    (!filters.from || localDay(t.entry_date) >= filters.from) &&
+    (!filters.to || localDay(t.entry_date) <= filters.to)
+  )
+  const hasFilters = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS)
+
+  function setFilter<K extends keyof typeof EMPTY_FILTERS>(key: K, value: (typeof EMPTY_FILTERS)[K]) {
+    setFilters(f => ({ ...f, [key]: value }))
+  }
 
   useEffect(() => {
     api.get<Trade[]>('/trades/')
@@ -107,7 +142,7 @@ export default function TradesPage() {
       </header>
 
       <main className="page-main">
-        <StatsBar trades={trades} />
+        <StatsBar trades={visibleTrades} />
 
         <div className="section-header">
           <h2>My Trades</h2>
@@ -208,42 +243,95 @@ export default function TradesPage() {
         ) : trades.length === 0 ? (
           <p className="empty-state">No trades yet. Log your first trade above.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="trades-table">
-              <thead>
-                <tr>
-                  <th>Symbol</th>
-                  <th>Side</th>
-                  <th>Qty</th>
-                  <th>Entry</th>
-                  <th>Exit</th>
-                  <th>P&amp;L</th>
-                  <th>Date</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trades.map(trade => (
-                  <tr key={trade.id} className="clickable-row" onClick={() => setSelectedTrade(trade)}>
-                    <td className="td-symbol">{trade.symbol}</td>
-                    <td className={`td-side ${trade.side}`}>{trade.side}</td>
-                    <td>{trade.quantity}</td>
-                    <td>{formatPrice(trade.entry_price)}</td>
-                    <td>{formatPrice(trade.exit_price)}</td>
-                    <td className={`td-pnl ${trade.pnl === null ? '' : trade.pnl >= 0 ? 'positive' : 'negative'}`}>
-                      {formatPnl(trade.pnl)}
-                    </td>
-                    <td>{formatDate(trade.entry_date)}</td>
-                    <td>
-                      <span className={`badge ${trade.exit_price !== null ? 'closed' : 'open'}`}>
-                        {trade.exit_price !== null ? 'Closed' : 'Open'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="filter-bar">
+              <div className="form-grid">
+                <div className="field">
+                  <label>Search</label>
+                  <input
+                    value={filters.search}
+                    onChange={e => setFilter('search', e.target.value)}
+                    placeholder="Symbol or notes"
+                  />
+                </div>
+                <div className="field">
+                  <label>Tag</label>
+                  <select value={filters.tag} onChange={e => setFilter('tag', e.target.value)}>
+                    <option value="">All tags</option>
+                    {allTags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Status</label>
+                  <select
+                    value={filters.status}
+                    onChange={e => setFilter('status', e.target.value as StatusFilter)}
+                  >
+                    <option value="all">All</option>
+                    <option value="open">Open</option>
+                    <option value="closed">Closed</option>
+                    <option value="win">Wins</option>
+                    <option value="loss">Losses</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>From</label>
+                  <input type="date" value={filters.from} onChange={e => setFilter('from', e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>To</label>
+                  <input type="date" value={filters.to} onChange={e => setFilter('to', e.target.value)} />
+                </div>
+              </div>
+              {hasFilters && (
+                <div className="filter-summary">
+                  <span>Showing {visibleTrades.length} of {trades.length} trades</span>
+                  <button className="btn-ghost" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
+                </div>
+              )}
+            </div>
+
+            {visibleTrades.length === 0 ? (
+              <p className="empty-state">No trades match these filters.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="trades-table">
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Side</th>
+                      <th>Qty</th>
+                      <th>Entry</th>
+                      <th>Exit</th>
+                      <th>P&amp;L</th>
+                      <th>Date</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleTrades.map(trade => (
+                      <tr key={trade.id} className="clickable-row" onClick={() => setSelectedTrade(trade)}>
+                        <td className="td-symbol">{trade.symbol}</td>
+                        <td className={`td-side ${trade.side}`}>{trade.side}</td>
+                        <td>{trade.quantity}</td>
+                        <td>{formatPrice(trade.entry_price)}</td>
+                        <td>{formatPrice(trade.exit_price)}</td>
+                        <td className={`td-pnl ${trade.pnl === null ? '' : trade.pnl >= 0 ? 'positive' : 'negative'}`}>
+                          {formatPnl(trade.pnl)}
+                        </td>
+                        <td>{formatDate(trade.entry_date)}</td>
+                        <td>
+                          <span className={`badge ${trade.exit_price !== null ? 'closed' : 'open'}`}>
+                            {trade.exit_price !== null ? 'Closed' : 'Open'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
