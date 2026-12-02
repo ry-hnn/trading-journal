@@ -1,9 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
 import TradeModal from '../components/TradeModal'
 import StatsBar from '../components/StatsBar'
+import { tagList, localDay } from '../utils/trades'
 import type { Trade } from '../types'
+
+// Loaded on demand so the landing and login pages don't download the chart library
+const Charts = lazy(() => import('../components/Charts'))
 
 const EMPTY_FORM = {
   symbol: '',
@@ -27,13 +31,6 @@ const STATUS_FILTERS = {
 type StatusFilter = keyof typeof STATUS_FILTERS
 
 const EMPTY_FILTERS = { search: '', tag: '', status: 'all' as StatusFilter, from: '', to: '' }
-
-// "Swing, earnings " -> ['swing', 'earnings']
-const tagList = (t: Trade) =>
-  (t.tags ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
-
-// Entry date as local YYYY-MM-DD, so it compares directly with <input type="date"> values
-const localDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
 
 function formatPrice(n: number | null) {
   if (n === null) return '—'
@@ -142,8 +139,6 @@ export default function TradesPage() {
       </header>
 
       <main className="page-main">
-        <StatsBar trades={visibleTrades} />
-
         <div className="section-header">
           <h2>My Trades</h2>
           <button
@@ -294,42 +289,48 @@ export default function TradesPage() {
             {visibleTrades.length === 0 ? (
               <p className="empty-state">No trades match these filters.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="trades-table">
-                  <thead>
-                    <tr>
-                      <th>Symbol</th>
-                      <th>Side</th>
-                      <th>Qty</th>
-                      <th>Entry</th>
-                      <th>Exit</th>
-                      <th>P&amp;L</th>
-                      <th>Date</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleTrades.map(trade => (
-                      <tr key={trade.id} className="clickable-row" onClick={() => setSelectedTrade(trade)}>
-                        <td className="td-symbol">{trade.symbol}</td>
-                        <td className={`td-side ${trade.side}`}>{trade.side}</td>
-                        <td>{trade.quantity}</td>
-                        <td>{formatPrice(trade.entry_price)}</td>
-                        <td>{formatPrice(trade.exit_price)}</td>
-                        <td className={`td-pnl ${trade.pnl === null ? '' : trade.pnl >= 0 ? 'positive' : 'negative'}`}>
-                          {formatPnl(trade.pnl)}
-                        </td>
-                        <td>{formatDate(trade.entry_date)}</td>
-                        <td>
-                          <span className={`badge ${trade.exit_price !== null ? 'closed' : 'open'}`}>
-                            {trade.exit_price !== null ? 'Closed' : 'Open'}
-                          </span>
-                        </td>
+              <>
+                <StatsBar trades={visibleTrades} />
+                <Suspense fallback={<p className="chart-card chart-empty">Loading charts…</p>}>
+                  <Charts trades={visibleTrades} />
+                </Suspense>
+                <div className="table-wrap">
+                  <table className="trades-table">
+                    <thead>
+                      <tr>
+                        <th>Symbol</th>
+                        <th>Side</th>
+                        <th>Qty</th>
+                        <th>Entry</th>
+                        <th>Exit</th>
+                        <th>P&amp;L</th>
+                        <th>Date</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {visibleTrades.map(trade => (
+                        <tr key={trade.id} className="clickable-row" onClick={() => setSelectedTrade(trade)}>
+                          <td className="td-symbol">{trade.symbol}</td>
+                          <td className={`td-side ${trade.side}`}>{trade.side}</td>
+                          <td>{trade.quantity}</td>
+                          <td>{formatPrice(trade.entry_price)}</td>
+                          <td>{formatPrice(trade.exit_price)}</td>
+                          <td className={`td-pnl ${trade.pnl === null ? '' : trade.pnl >= 0 ? 'positive' : 'negative'}`}>
+                            {formatPnl(trade.pnl)}
+                          </td>
+                          <td>{formatDate(trade.entry_date)}</td>
+                          <td>
+                            <span className={`badge ${trade.exit_price !== null ? 'closed' : 'open'}`}>
+                              {trade.exit_price !== null ? 'Closed' : 'Open'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </>
         )}
